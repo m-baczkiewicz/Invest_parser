@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-width=1.0">
+    <title>Invest Parser</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans h-screen flex overflow-hidden">
+
+    <aside class="w-64 bg-white border-r border-gray-200 flex flex-col">
+        <div class="p-6 font-bold text-xl text-blue-600 border-b border-gray-100">Investify v2</div>
+        <nav class="flex-1 p-4 space-y-2">
+            <button onclick="renderView('all')" class="w-full text-left px-4 py-2 rounded text-gray-700 hover:bg-blue-50 hover:text-blue-600 font-medium transition-colors">Podsumowanie (PLN)</button>
+            <div class="pt-4 pb-2 text-xs font-bold text-gray-400 uppercase tracking-wider">Konta surowe</div>
+            <button onclick="renderView('data_ike')" class="w-full text-left px-4 py-2 rounded text-gray-700 hover:bg-gray-100 transition-colors">Konto IKE</button>
+            <button onclick="renderView('data_pln')" class="w-full text-left px-4 py-2 rounded text-gray-700 hover:bg-gray-100 transition-colors">Konto PLN</button>
+            <button onclick="renderView('data_usd')" class="w-full text-left px-4 py-2 rounded text-gray-700 hover:bg-gray-100 transition-colors">Konto USD</button>
+            <button onclick="renderView('data_eur')" class="w-full text-left px-4 py-2 rounded text-gray-700 hover:bg-gray-100 transition-colors">Konto EUR</button>
+        </nav>
+    </aside>
+
+    <main class="flex-1 p-8 overflow-y-auto">
+        <h1 id="page-title" class="text-3xl font-bold mb-2 text-gray-900">Podsumowanie Całkowite</h1>
+        <p id="rates-info" class="text-xs text-gray-400 mb-8">Pobieranie danych giełdowych...</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <h3 class="text-sm font-semibold text-gray-500 uppercase">Zainwestowany Kapitał (Wpłaty)</h3>
+                <p id="kpi-deposits" class="text-2xl font-bold text-blue-600 mt-2">0.00 PLN</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100 bg-gradient-to-br from-blue-50 to-white">
+                <h3 class="text-sm font-semibold text-blue-900 uppercase">Obecna Wartość Rynkowa</h3>
+                <p id="kpi-value" class="text-2xl font-bold text-blue-950 mt-2">0.00 PLN</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <h3 class="text-sm font-semibold text-gray-500 uppercase">Wynik Netto (Rynkowy)</h3>
+                <p id="kpi-profit" class="text-2xl font-bold mt-2">0.00 PLN</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <h3 class="text-sm font-semibold text-gray-500 uppercase">Wolna Gotówka</h3>
+                <p id="kpi-cash" class="text-2xl font-bold text-gray-700 mt-2">0.00 PLN</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <h3 class="text-lg font-bold mb-4">Wpłaty vs Wartość</h3>
+                <canvas id="comparisonChart" height="200"></canvas>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <h3 class="text-lg font-bold mb-4">Wartość Kont</h3>
+                <canvas id="valueChart" height="200"></canvas>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let apiData = null;
+        let rates = { USD: 1.0, EUR: 1.0, PLN: 1.0 };
+        let chart1 = null, chart2 = null;
+
+        const formatRaw = (num, curr) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: curr }).format(num);
+
+    async function fetchRates() {
+            try {
+                const res = await fetch('https://api.nbp.pl/api/exchangerates/tables/A/?format=json');
+                const table = await res.json();
+                
+                // Helper do wyciągania kursów, z zabezpieczeniem przed awarią NBP
+                const getRate = (code) => {
+                    const rateObj = table[0].rates.find(r => r.code === code);
+                    return rateObj ? rateObj.mid : 1.0;
+                };
+
+                rates.USD = getRate('USD');
+                rates.EUR = getRate('EUR');
+                rates.SEK = getRate('SEK'); // Szwedzka Korona
+                rates.DKK = getRate('DKK'); // Duńska Korona
+                rates.GBP = getRate('GBP'); // Funt Brytyjski
+                rates.PLN = 1.0;
+            } catch (e) {
+                console.error("Błąd NBP API");
+            }
+        }
+
+        async function init() {
+            await fetchRates();
+            try {
+                const res = await fetch('http://localhost:8080/api/portfolio');
+                apiData = await res.json();
+                document.getElementById('rates-info').innerText = `Wycena na żywo (Yahoo Finance) | Kursy NBP: 1 USD = ${rates.USD} PLN | 1 EUR = ${rates.EUR} PLN`;
+                renderView('all');
+            } catch (e) {
+                document.getElementById('page-title').innerText = "Błąd backendu Rust";
+            }
+        }
+
+        window.renderView = function(viewType) {
+            let title = "Podsumowanie Całkowite (PLN)";
+            let isAll = viewType === 'all';
+            document.getElementById('page-title').innerText = isAll ? title : `Konto: ${viewType.toUpperCase().replace('DATA_', '')}`;
+
+            let totalDepositsPLN = 0, totalValuePLN = 0, totalCashPLN = 0;
+            let labels = [], depositData = [], valueData = [];
+
+            apiData.accounts.forEach(acc => {
+                let multiplier = isAll ? (rates[acc.currency] || 1.0) : 1.0;
+
+                if (isAll || acc.file === viewType) {
+                    let dep = acc.deposits * multiplier;
+                    let cash = acc.net_cash_flow * multiplier;
+                    
+                    // Wycena aktywów na podstawie Yahoo Finance
+                    let holdingsValuePLN = 0;
+                    for (const [ticker, volume] of Object.entries(acc.holdings)) {
+                        const market = apiData.market_prices[ticker];
+                        
+                        // Zabezpieczenie: Liczymy tylko wtedy, gdy Yahoo faktycznie zwróciło cenę
+                        if (market && typeof market.price === 'number') {
+                            let assetMultiplier = isAll ? (rates[market.currency] || 1.0) : ((rates[market.currency] || 1.0) / multiplier);
+                            holdingsValuePLN += (volume * market.price) * assetMultiplier;
+                        } else {
+                            console.warn(`Brak ceny dla tickera: ${ticker}`);
+                        }
+                    }
+
+                    let accountRealValue = cash + holdingsValuePLN;
+
+                    totalDepositsPLN += dep;
+                    totalCashPLN += cash;
+                    totalValuePLN += accountRealValue;
+
+                    labels.push(acc.file.replace('data_', '').toUpperCase());
+                    depositData.push(dep);
+                    valueData.push(accountRealValue);
+                }
+            });
+
+            let currentCurrency = isAll ? 'PLN' : apiData.accounts.find(d => d.file === viewType).currency;
+            let netProfit = totalValuePLN - totalDepositsPLN;
+
+            document.getElementById('kpi-deposits').innerText = formatRaw(totalDepositsPLN, currentCurrency);
+            document.getElementById('kpi-value').innerText = formatRaw(totalValuePLN, currentCurrency);
+            document.getElementById('kpi-cash').innerText = formatRaw(totalCashPLN, currentCurrency);
+            
+            let profitEl = document.getElementById('kpi-profit');
+            profitEl.innerText = formatRaw(netProfit, currentCurrency);
+            profitEl.className = `text-2xl font-bold mt-2 ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`;
+
+            renderCharts(labels, depositData, valueData, isAll);
+        };
+
+        function renderCharts(labels, deposits, values, isAll) {
+            if (chart1) chart1.destroy();
+            if (chart2) chart2.destroy();
+
+            chart1 = new Chart(document.getElementById('comparisonChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Suma Wpłat', data: deposits, backgroundColor: '#3b82f6' },
+                        { label: 'Obecna Wartość (Rynek)', data: values, backgroundColor: '#22c55e' }
+                    ]
+                },
+                options: { responsive: true }
+            });
+
+            chart2 = new Chart(document.getElementById('valueChart').getContext('2d'), {
+                type: isAll ? 'doughnut' : 'pie',
+                data: { labels: labels, datasets: [{ data: values, backgroundColor: ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b'] }] }
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>

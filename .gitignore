@@ -1,0 +1,10 @@
+```text
+# Zignoruj surowe dane finansowe
+*.xlsx
+*.csv
+51*/
+
+# Zignoruj artefakty kompilacji Rusta
+target/
+Cargo.lock
+```
