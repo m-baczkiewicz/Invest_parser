@@ -12,24 +12,24 @@ System został podzielony na dwie niezależne warstwy oparte o architekturę Cli
 ## 🚀 Jak uruchomić projekt (Quick Start)
 
 ### Wymagania wstępne
-* Zainstalowany i uruchomiony **Docker Desktop** (upewnij się, że w zasobniku systemowym widnieje status *Engine running*).
-* Surowe raporty Excel pobrane z XTB (arkusze `Cash Operations` oraz `Closed Positions`) umieszczone w folderach nazwanych identyfikatorami Twoich kont.
+* Zainstalowany i uruchomiony **Docker Desktop** (status *Engine running*).
+* Surowe raporty Excel pobrane z XTB (arkusze `Cash Operations` oraz `Closed Positions`) umieszczone w folderach nazwanych identyfikatorami poszczególnych kont.
 
 ### Krok 1: Uruchomienie Serwera API (Backend)
-Otwórz terminal (np. PowerShell), przejdź do głównego katalogu projektu i uruchom kontener Rusta. Poniższa komenda zmapuje porty, automatycznie skompiluje kod źródłowy i uruchomi serwer:
+W terminalu, w głównym katalogu projektu, uruchom kontener Rusta. Poniższa komenda mapuje porty, kompiluje kod źródłowy i uruchamia serwer:
 
 ```bash
-PS C:\Windows> cd C:\Users\----\Desktop\invest_parser
+cd invest_parser
 docker run --rm -p 8080:8080 -v ${PWD}:/app -w /app rust:latest cargo run
 ```
 
 *Uwaga: Pierwsza kompilacja zajmie kilkadziesiąt sekund z uwagi na pobieranie asynchronicznych bibliotek sieciowych i kryptograficznych.*
 
 ### Krok 2: Uruchomienie Interfejsu (Frontend)
-Zaczekaj, aż w terminalu pojawi się komunikat o pomyślnym pobraniu wycen oraz informacja:
+Po uruchomieniu w terminalu pojawia się komunikat o pomyślnym pobraniu wycen oraz informacja:
 `Serwer API nasłuchuje na http://localhost:8080/api/portfolio`
 
-Po pojawieniu się tego logu po prostu kliknij dwukrotnie plik **`dashboard.html`**. Otworzy się on w Twojej domyślnej przeglądarce i automatycznie połączy z lokalnym środowiskiem Docker. (Użyj `Ctrl + F5` w przeglądarce, aby twardo odświeżyć dane po ewentualnych zmianach w arkuszach).
+Następnie otwórz plik **`dashboard.html`** w przeglądarce — połączy się on z lokalnym środowiskiem Docker. (`Ctrl + F5` wymusza odświeżenie danych po zmianach w arkuszach).
 
 ## ⚙️ Kluczowe rozwiązania technologiczne
 
